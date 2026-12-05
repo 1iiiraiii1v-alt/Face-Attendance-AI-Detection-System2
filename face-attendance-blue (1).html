@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="theme-color" content="#03060d">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FaceTrack – AI Attendance System</title>
+<style>
+:root{--bg:#03060d;--card:rgba(6,12,26,.74);--line:#14305c;--tx:#e8f1ff;--mut:#8ea6c8;--ac:#2f8cff;--bl:#1d4ed8;--rd:#f87171;--am:#2f8cff}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#03060d;color:var(--tx);overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 80% 10%,#0a1f45 0,#03060d 55%)}
+#bg{position:fixed;inset:0;z-index:0;pointer-events:none}
+header,nav,main{position:relative;z-index:1}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap;gap:8px}
+header h1{margin:0;font-size:20px}header h1 span{color:var(--ac)}
+#sys{font-size:13px;padding:5px 12px;border-radius:99px;background:#0f1d36;color:var(--mut)}
+#sys.ok{background:#14532d;color:#86efac}#sys.err{background:#7f1d1d;color:#fecaca}
+nav{display:flex;gap:6px;padding:12px 20px 0}
+nav button{background:none;border:0;color:var(--mut);padding:10px 16px;font-weight:600;cursor:pointer;border-bottom:2px solid transparent;font-size:15px}
+nav button.on{color:var(--tx);border-color:var(--ac)}
+main{padding:16px 20px;max-width:1150px;margin:auto}
+.tab{display:none}.tab.on{display:block}
+.grid{display:grid;gap:16px;grid-template-columns:1fr}
+@media(min-width:850px){.grid{grid-template-columns:1.3fr 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;transition:box-shadow .25s;box-shadow:0 0 0 rgba(47,140,255,0)}
+.card:hover{box-shadow:0 8px 30px rgba(47,140,255,.18)}
+.card h3{margin:0 0 10px;font-size:16px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+.stat b{display:block;font-size:26px}.stat span{font-size:12px;color:var(--mut)}
+.cam{position:relative;width:100%;aspect-ratio:4/3;background:#000;border-radius:10px;overflow:hidden}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mut);text-align:center;padding:20px;font-size:14px}
+button.b{border:0;border-radius:8px;padding:10px 14px;font-weight:600;cursor:pointer;color:#fff;background:var(--bl);margin:8px 6px 0 0;font-size:14px}
+button.b.g{background:linear-gradient(135deg,#2f8cff,#1e3a8a);color:#fff;box-shadow:0 0 14px rgba(47,140,255,.45)}button.b.r{background:#2a0f14;border:1px solid #f87171}button.b.a{background:#111;border:1px solid #2f8cff;color:#fff}
+button.b{transition:transform .12s,box-shadow .2s}button.b:not(:disabled):active{transform:scale(.96)}
+button.b:disabled{opacity:.4;cursor:not-allowed}
+input,select{padding:10px;border-radius:8px;border:1px solid var(--line);background:#050b18;color:var(--tx);width:100%;margin-bottom:8px;font-size:14px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+#msg{margin-top:10px;font-size:15px;font-weight:600;color:#cfe3ff;min-height:22px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase}
+.wrap{overflow-x:auto}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600}
+.pill.p{background:#14532d;color:#86efac}.pill.x{background:#7f1d1d;color:#fecaca}
+.x-btn{background:none;border:0;color:var(--rd);cursor:pointer;font-size:16px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);background:#1d4ed8;color:#fff;padding:12px 20px;border-radius:10px;transition:.3s;font-weight:600;z-index:9;max-width:90%}
+#toast.show{transform:translateX(-50%) translateY(0)}
+.empty{color:var(--mut);padding:14px 0;font-size:14px}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.12);opacity:1}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+@keyframes eye{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@keyframes sweep{0%,100%{transform:translateY(-25%)}50%{transform:translateY(25%)}}
+.agent{display:flex;gap:16px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+.orbw{display:flex;align-items:center;gap:14px;min-width:220px}
+.orb{position:relative;width:64px;height:64px;flex:none}
+.orb::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#2f8cff,transparent 60%,#2f8cff);-webkit-mask:radial-gradient(circle,transparent 56%,#000 58%);mask:radial-gradient(circle,transparent 56%,#000 58%);animation:spin 6s linear infinite;opacity:.55}
+.orb i{position:absolute;inset:9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#6fb3ff,#0c3a8a 60%,#020a1f);box-shadow:0 0 18px rgba(47,140,255,.55);animation:pulse 2.4s ease-in-out infinite}
+.orb b{position:absolute;left:21px;top:29px;width:22px;height:6px;border-radius:3px;background:#fff;box-shadow:0 0 8px #fff;animation:eye 4s infinite}
+.agent.busy .orb::before{animation-duration:1s;opacity:1}.agent.busy .orb i{animation-duration:.8s}
+.agent.ok .orb::before{background:conic-gradient(#34d399,transparent 60%,#34d399);animation-duration:1.4s;opacity:1}
+.agent.ok .orb i{background:radial-gradient(circle at 35% 30%,#86efac,#065f46 60%,#03150e);box-shadow:0 0 22px rgba(52,211,153,.7)}
+.pipe{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.pipe span{padding:3px 10px;border-radius:99px;font-size:11px;border:1px solid var(--line);color:var(--mut);transition:.25s}
+.pipe span.done{border-color:#2f8cff;color:#a3cdff}
+.pipe span.on{background:#2f8cff;color:#fff;border-color:#2f8cff;box-shadow:0 0 12px rgba(47,140,255,.8)}
+.term{background:#02060f;border:1px solid var(--line);border-radius:10px;padding:10px;font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;height:122px;overflow:hidden;color:#b9d7ff}
+.term div{white-space:pre-wrap;word-break:break-word}
+.term div.ok{color:#6ee7b7}.term div.warn{color:#fbbf24}
+.term div:last-child::after{content:"▌";animation:blink 1s steps(1) infinite;margin-left:2px}
+.cam.scan::after{content:"";position:absolute;left:0;right:0;top:-50%;height:200%;pointer-events:none;will-change:transform;background:linear-gradient(180deg,transparent calc(50% - 46px),rgba(47,140,255,.22) calc(50% - 2px),#7ab8ff calc(50% - 1.5px),#7ab8ff calc(50% + 1.5px),transparent calc(50% + 1.5px));animation:sweep 2.4s ease-in-out infinite}
+#hero{position:relative;height:310px;margin-bottom:16px;padding:0;overflow:hidden;border-color:#1d4f99;box-shadow:0 0 50px rgba(47,140,255,.28),inset 0 0 70px rgba(47,140,255,.1);background:#02060f}
+#hc{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+.hTxt{position:absolute;left:20px;top:18px;pointer-events:none;z-index:2}
+.hTxt h2{margin:0;font-size:30px;letter-spacing:2px;background:linear-gradient(90deg,#fff,#2f8cff 60%,#1e3a8a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 12px rgba(47,140,255,.7))}
+.hTxt p{margin:6px 0 0;font-size:12px;color:var(--mut);max-width:200px;line-height:1.45}
+#hRead{position:absolute;left:20px;bottom:14px;font:11px ui-monospace,Menlo,monospace;color:#a3cdff;pointer-events:none;z-index:2}
+.hint{position:absolute;right:14px;top:16px;font-size:11px;color:var(--mut);pointer-events:none;z-index:2}
+@media(max-width:600px){.hint{display:none}#hero{height:270px}.hTxt h2{font-size:23px}.hTxt p{max-width:130px;font-size:11px}}
+
+.rhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+#rRange{width:auto;margin:0;min-width:140px}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--mut);margin:0 0 8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.legend .lp{background:#2f8cff}.legend .la{background:#f87171}
+.chart{position:relative;display:flex;align-items:flex-end;height:240px;padding:24px 4px 0;border-bottom:1px solid var(--line);border-left:1px solid var(--line);background:repeating-linear-gradient(to top,rgba(47,140,255,.12) 0 1px,transparent 1px 25%)}
+.chart .ymax{position:absolute;left:6px;top:4px;font-size:10px;color:var(--mut)}
+.col{flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center;gap:2px}
+.bar{position:relative;flex:1;max-width:26px;min-height:2px;border-radius:4px 4px 0 0;transform-origin:bottom;animation:grow .5s ease-out}
+.bar.p{background:linear-gradient(180deg,#6fb3ff,#1d4ed8)}
+.bar.a{background:linear-gradient(180deg,#f87171,#7f1d1d)}
+.bar i{position:absolute;top:-15px;left:-4px;right:-4px;text-align:center;font:600 10px system-ui;font-style:normal;color:#cfe3ff}
+.bar.a i{color:#fecaca}
+@keyframes grow{from{transform:scaleY(0)}}
+.xl{display:flex;padding:0 4px;margin-top:6px}
+.xl span{flex:1;min-width:0;text-align:center;font-size:10px;color:var(--mut);white-space:nowrap;overflow:visible}
+.xl span.td{color:#7ab8ff;font-weight:700}
+.pr{display:grid;grid-template-columns:minmax(90px,150px) 1fr 82px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.pr small{display:block;color:var(--mut);font-size:11px}
+.pbw{height:14px;background:#0a1630;border-radius:99px;overflow:hidden}
+.pb{height:100%;border-radius:99px;transform-origin:left;animation:growx .6s ease-out}
+@keyframes growx{from{transform:scaleX(0)}}
+.pv{text-align:right;font-weight:700}
+@media(max-width:600px){.pr{grid-template-columns:80px 1fr 62px;gap:8px;font-size:13px}.chart{height:200px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<header>
+  <h1>🎯 Face<span>Track</span> <small style="color:var(--mut);font-weight:400;font-size:13px">AI Attendance</small></h1>
+  <div id="sys">⏳ AI models load ho rahe hain…</div>
+</header>
+<nav>
+  <button class="on" data-t="t1">Attendance</button>
+  <button data-t="t2">Register</button>
+  <button data-t="t3">Records</button>
+  <button data-t="t4">📊 Report</button>
+</nav>
+<main>
+<div class="card" id="hero"><canvas id="hc"></canvas>
+  <div class="hTxt"><h2>FACETRACK 4D</h2><p>AI face attendance, rendered through a live rotating 4-dimensional hypercube.</p></div>
+  <div id="hRead"></div><div class="hint">drag karke ghumao ↻</div></div>
+<div class="card agent idle" id="agent">
+  <div class="orbw"><div class="orb"><i></i><b></b></div>
+    <div><div style="font-weight:700">🤖 AI Agent <span style="color:var(--ac)">FaceTrack-X</span></div>
+    <div id="agTxt" style="font-size:13px;color:var(--mut)">Booting…</div></div></div>
+  <div style="flex:1;min-width:240px">
+    <div class="pipe" id="pipe"><span>Capture</span><span>Detect</span><span>Embed</span><span>Match</span><span>Mark</span></div>
+    <div class="term" id="term"></div>
+  </div>
+</div>
+
+<!-- TAB 1 -->
+<section id="t1" class="tab on">
+  <div class="stats">
+    <div class="stat"><b id="sReg">0</b><span>Registered</span></div>
+    <div class="stat"><b id="sPre" style="color:#34d399">0</b><span>Present Today</span></div>
+    <div class="stat"><b id="sAbs" style="color:var(--rd)">0</b><span>Absent Today</span></div>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <div class="cam"><video id="v1" autoplay muted playsinline></video><canvas id="c1"></canvas>
+        <div class="ph" id="ph1">Camera band hai. "Start Attendance" dabao.</div></div>
+      <button class="b g" id="startA" disabled>▶ Start Attendance</button>
+      <button class="b r" id="stopA" disabled>■ Stop</button>
+      <button class="b a" id="photoA" disabled>📷 Photo se Attendance</button>
+      <input type="file" id="fileA" accept="image/*" capture="user" hidden>
+      <div id="camErr" style="display:none;margin-top:10px;padding:12px;border-radius:10px;background:#3b1d1d;color:#fecaca;font-size:13px;line-height:1.5"></div>
+      <div id="msg">Camera shuru karo aur camera ke saamne aao.</div>
+    </div>
+    <div class="card">
+      <h3>Aaj kaun absent hai</h3>
+      <div id="absList" class="empty">—</div>
+      <h3 style="margin-top:14px">Abhi ki attendance</h3>
+      <div class="wrap"><table><tbody id="liveLog"></tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<!-- TAB 2 -->
+<section id="t2" class="tab">
+  <div class="grid">
+    <div class="card">
+      <h3>Naya face register karo</h3>
+      <div class="row"><input id="rName" placeholder="Full naam"><input id="rRoll" placeholder="Roll / ID"></div>
+      <div class="cam"><video id="v2" autoplay muted playsinline></video><canvas id="c2"></canvas>
+        <div class="ph" id="ph2">Camera start karo</div></div>
+      <button class="b" id="camR" disabled>📷 Camera Start</button>
+      <button class="b g" id="capR" disabled>✔ Face Capture (5 samples)</button>
+      <button class="b a" id="photoR" disabled>🖼 Photo se Register</button>
+      <input type="file" id="fileR" accept="image/*" multiple hidden>
+      <div id="rMsg" style="margin-top:10px;font-size:14px;color:var(--mut)">Seedha camera dekho, achhi roshni me. Capture ke time sir halka hilao.</div>
+    </div>
+    <div class="card">
+      <h3>Registered log</h3>
+      <div class="wrap"><table><thead><tr><th>Naam</th><th>ID</th><th></th></tr></thead><tbody id="pList"></tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<!-- TAB 3 -->
+<section id="t3" class="tab">
+  <div class="card">
+    <div class="row">
+      <input type="date" id="fDate">
+      <input id="fSearch" placeholder="Naam ya ID search karo">
+    </div>
+    <button class="b" id="csvBtn">⬇ CSV Export</button>
+    <button class="b r" id="clrBtn">Saara data delete</button>
+    <div class="wrap" style="margin-top:10px"><table><thead><tr><th>Naam</th><th>ID</th><th>Date</th><th>Time</th><th>Status</th></tr></thead><tbody id="recList"></tbody></table></div>
+  </div>
+</section>
+
+<!-- TAB 4 -->
+<section id="t4" class="tab">
+  <div class="card">
+    <div class="rhead"><h3 style="margin:0">📊 Attendance Report</h3>
+      <select id="rRange"><option value="7">Last 7 days</option><option value="14">Last 14 days</option><option value="30">Last 30 days</option></select></div>
+    <div class="stats" id="rStats"></div>
+    <h3>Daily attendance – bar graph</h3>
+    <div class="legend"><span><i class="lp"></i>Present</span><span><i class="la"></i>Absent</span></div>
+    <div class="chart" id="dChart"></div>
+    <div class="xl" id="dLbl"></div>
+    <h3 style="margin-top:24px">Person-wise attendance %</h3>
+    <div id="pChart"></div>
+  </div>
+</section>
+</main>
+<div id="toast"></div>
+
+<script>
+const SOURCES=[
+ {js:'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js',models:'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/'},
+ {js:'https://cdnjs.cloudflare.com/ajax/libs/face-api.js/0.22.2/face-api.min.js',models:'https://justadudewhohacks.github.io/face-api.js/models'}
+];
+const $=id=>document.getElementById(id);
+const FX={heavy:false}; // true while camera/AI is running -> animations slow down
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+let people=ld('ft_people',[]),logs=ld('ft_logs',[]);
+const save=()=>{try{localStorage.setItem('ft_people',JSON.stringify(people));localStorage.setItem('ft_logs',JSON.stringify(logs))}catch(e){}};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+let ready=false,matcher=null,stream=null,timer=null,streak={},mode=null;
+
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),2600)}
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator();o.frequency.value=880;o.connect(a.destination);o.start();setTimeout(()=>o.stop(),150)}catch(e){}}
+const sys=(t,c)=>{$('sys').textContent=t;$('sys').className=c||''};
+
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+
+async function init(){
+  agent.state('busy','Loading neural networks…');agent.log('Loading detector + landmarks + embedding nets…');
+  if(!window.isSecureContext&&location.protocol!=='file:'){sys('⚠ HTTPS/localhost chahiye','err')}
+  for(const s of SOURCES){
+    try{
+      await loadScript(s.js);
+      await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(s.models),faceapi.nets.faceLandmark68Net.loadFromUri(s.models),faceapi.nets.faceRecognitionNet.loadFromUri(s.models)]);
+      ready=true;break;
+    }catch(e){console.warn('Source failed',s.js,e)}
+  }
+  if(ready){warm();agent.state('idle','Online – ready for work');agent.log('Models loaded. Agent online ✅','ok');sys('✅ AI ready','ok');$('startA').disabled=false;$('camR').disabled=false;$('photoA').disabled=false;$('photoR').disabled=false;}
+  else{agent.state('idle','Offline');agent.log('Model load failed – check internet','warn')}
+  if(!ready)sys('❌ AI load fail – internet check karo, refresh karo','err');
+  buildMatcher();renderAll();
+}
+
+function warm(){try{const c=document.createElement('canvas');c.width=c.height=160;faceapi.detectSingleFace(c,new faceapi.TinyFaceDetectorOptions({inputSize:320})).then(()=>{},()=>{})}catch(e){}}
+function buildMatcher(){
+  matcher=people.length?new faceapi.FaceMatcher(people.map(p=>new faceapi.LabeledFaceDescriptors(p.id,p.descs.map(d=>new Float32Array(d)))),0.55):null;
+}
+
+function camError(html){const e=$('camErr');e.innerHTML=html;e.style.display='block';toast('Camera nahi khula – neeche dekho')}
+async function openCam(video,ph){
+  $('camErr').style.display='none';
+  const fix='<br><b>Seedha fix:</b> "📷 Photo se Attendance/Register" button use karo – ye phone ka apna camera kholta hai, permission ki zarurat nahi.';
+  if(location.protocol==='file:'&&/Android|iPhone|iPad/i.test(navigator.userAgent)){
+    camError('📱 Phone par file se camera allow nahi hota (HTTPS chahiye). Is page ko Netlify Drop / GitHub Pages par daalo.'+fix);return false}
+  if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    camError('🔒 Ye page secure (HTTPS/localhost) nahi hai ya browser/in-app viewer camera support nahi karta. Chrome/Safari me kholo.'+fix);return false}
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640}}})}
+  catch(e){
+    const m={NotAllowedError:'🚫 Camera block hai. Address bar ke 🔒/camera icon → Camera → Allow, phir refresh. (Phone: Settings → Apps → Browser → Permissions → Camera)',
+      NotFoundError:'📷 Is device me camera nahi mila.',NotReadableError:'⚠ Camera kisi aur app (Zoom/Meet) ne use me le rakha hai. Use band karo.',
+      SecurityError:'🔒 Security ki wajah se camera block hua. HTTPS par kholo.'};
+    camError((m[e.name]||('Camera error: '+e.name))+fix);return false}
+  video.srcObject=stream;FX.heavy=true;ph.style.display='none';video.parentElement.classList.add('scan');
+  await new Promise(r=>video.onloadedmetadata=r);
+  return true;
+}
+function closeCam(video,canvas,ph){
+  clearInterval(timer);timer=null;FX.heavy=false;
+  if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;
+  canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);ph.style.display='flex';mode=null;video.parentElement.classList.remove('scan');
+}
+const opts=()=>new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:0.5});
+
+/* ---------- Attendance ---------- */
+$('startA').onclick=async()=>{
+  if(!people.length){toast('Pehle Register tab me kisi ko add karo');return}
+  if(!(await openCam($('v1'),$('ph1'))))return;
+  mode='A';$('startA').disabled=true;$('stopA').disabled=false;streak={};agent.state('busy','Scanning camera…');agent.step(0);agent.log('Camera online. Recognition loop started');
+  timer=setInterval(scan,300);$('msg').textContent='Scanning… camera ke saamne aao.';
+};
+$('stopA').onclick=()=>{agent.state('idle','Idle – waiting for input');agent.step(-1);agent.log('Camera stopped');closeCam($('v1'),$('c1'),$('ph1'));$('startA').disabled=false;$('stopA').disabled=true;$('msg').textContent='Camera band.'};
+
+let busy=false;
+async function scan(){
+  const v=$('v1'),c=$('c1');if(busy||!v.videoWidth)return;busy=true;
+  try{
+    const res=await faceapi.detectAllFaces(v,opts()).withFaceLandmarks().withFaceDescriptors();
+    if(c.width!==v.videoWidth)c.width=v.videoWidth;if(c.height!==v.videoHeight)c.height=v.videoHeight;
+    const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
+    const seen={},st=[];if(res.length){agent.step(1);agent.once('det','Face detected x'+res.length+' → extracting 128-d embedding',2500)}else{agent.step(0);agent.once('nf','Searching for faces…',5000)}
+    res.forEach(r=>{
+      const b=r.detection.box;let label='Unknown ✖',col='#9ca3af';
+      const m=matcher.findBestMatch(r.descriptor);
+      if(m.label!=='unknown'){
+        const p=people.find(q=>q.id===m.label);col='#2f8cff';agent.step(3);agent.once('m'+p.id,'Match: '+p.name+' (distance '+m.distance.toFixed(2)+')',3000,'ok');
+        seen[p.id]=1;streak[p.id]=(streak[p.id]||0)+1;
+        const had=logs.some(l=>l.pid===p.id&&l.date===today());
+        if(!had&&streak[p.id]>=2)markPresent(p);
+        const isP=logs.some(l=>l.pid===p.id&&l.date===today());
+        label=p.name+(isP?'  ✔ PRESENT':'  verifying…');col=isP?'#34d399':'#2f8cff';
+        st.push(isP?'✅ '+p.name+' – PRESENT'+(had?' (aaj pehle se lagi hui hai)':' (abhi lagi)'):'🔍 '+p.name+' verify ho raha hai…');
+      }
+      if(col==='#9ca3af')st.push('❓ Unknown face – registered nahi hai');if(col==='#9ca3af')agent.once('unk','Unknown face – no match in database',3500,'warn');x.strokeStyle=col;x.lineWidth=3;x.strokeRect(b.x,b.y,b.width,b.height);
+      x.font='bold 16px system-ui';const w=Math.max(x.measureText(label).width+14,b.width);
+      x.fillStyle=col;x.fillRect(b.x,b.y-26,w,26);x.fillStyle='#fff';x.fillText(label,b.x+7,b.y-8);
+    });
+    Object.keys(streak).forEach(k=>{if(!seen[k])streak[k]=0});
+    if(res.length)$('msg').textContent=st.join('   |   ');
+    if(!res.length)$('msg').textContent='Koi face nahi dikh raha…';
+  }catch(e){console.error(e)}
+  busy=false;
+}
+function markPresent(p){
+  const d=today();
+  if(logs.some(l=>l.pid===p.id&&l.date===d)){agent.once('dup'+p.id,p.name+' already marked today',8000);return}
+  logs.unshift({pid:p.id,name:p.name,roll:p.roll,date:d,time:new Date().toLocaleTimeString()});
+  save();renderAll();beep();toast('✅ '+p.name+' – Present');agent.step(4);agent.log('Attendance written: '+p.name+' ('+p.roll+')','ok');agent.state('ok','Attendance marked: '+p.name);setTimeout(()=>agent.state(mode==='A'?'busy':'idle',mode==='A'?'Scanning camera…':'Idle – waiting for input'),2300);$('msg').textContent=p.name+' ki attendance lag gayi.';
+}
+
+/* ---------- Register ---------- */
+$('camR').onclick=async()=>{
+  if(stream){closeCam($('v2'),$('c2'),$('ph2'));$('camR').textContent='📷 Camera Start';$('capR').disabled=true;return}
+  if(await openCam($('v2'),$('ph2'))){mode='R';$('camR').textContent='■ Camera Stop';$('capR').disabled=false}
+};
+$('capR').onclick=async()=>{
+  const name=$('rName').value.trim(),roll=$('rRoll').value.trim();
+  if(!name||!roll){toast('Naam aur ID dono bharo');return}
+  if(people.some(p=>p.roll.toLowerCase()===roll.toLowerCase())){toast('Ye ID pehle se registered hai');return}
+  $('capR').disabled=true;const descs=[];
+  for(let i=0;i<8&&descs.length<5;i++){
+    $('rMsg').textContent='Capturing… '+descs.length+'/5';agent.state('busy','Learning new face…');agent.step(0);
+    const r=await faceapi.detectSingleFace($('v2'),new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:0.6})).withFaceLandmarks().withFaceDescriptor();
+    if(r){descs.push(Array.from(r.descriptor));agent.step(2);agent.log('Sample '+descs.length+'/5 embedded (128-d vector)')}
+    await new Promise(r=>setTimeout(r,350));
+  }
+  $('capR').disabled=false;
+  if(descs.length<3){$('rMsg').textContent='❌ Face clear nahi mila. Roshni badhao, seedha dekho, dobara try karo.';return}
+  // duplicate face check
+  if(matcher){
+    const m=matcher.findBestMatch(new Float32Array(descs[0]));
+    if(m.label!=='unknown'){const q=people.find(p=>p.id===m.label);$('rMsg').textContent='⚠ Ye face pehle se "'+q.name+'" ke naam se registered hai.';return}
+  }
+  people.push({id:'p'+Date.now(),name,roll,descs});agent.state('idle','Idle – waiting for input');agent.step(4);agent.log('Face profile saved: '+name,'ok');save();buildMatcher();renderAll();
+  $('rName').value='';$('rRoll').value='';$('rMsg').textContent='✅ '+name+' register ho gaya ('+descs.length+' samples).';toast(name+' registered');
+};
+function delPerson(id){if(!confirm('Is person ko delete karein?'))return;people=people.filter(p=>p.id!==id);save();buildMatcher();renderAll()}
+function delLog(i){logs.splice(i,1);save();renderAll()}
+
+/* ---------- Photo fallback (no camera permission needed) ---------- */
+$('photoA').onclick=()=>{if(!people.length){toast('Pehle Register tab me kisi ko add karo');return}$('fileA').click()};
+$('fileA').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  $('msg').textContent='Photo check ho rahi hai…';agent.state('busy','Analysing photo…');agent.step(1);agent.log('Photo received – detecting faces');
+  try{
+    const img=await faceapi.bufferToImage(f);
+    const res=await faceapi.detectAllFaces(img,new faceapi.TinyFaceDetectorOptions({inputSize:512,scoreThreshold:0.4})).withFaceLandmarks().withFaceDescriptors();
+    if(!res.length){$('msg').textContent='❌ Photo me face nahi mila. Roshni me, seedha photo lo.';return}
+    const names=[];let unk=0;agent.step(3);agent.log('Found '+res.length+' face(s) – matching database');
+    res.forEach(r=>{const m=matcher.findBestMatch(r.descriptor);
+      if(m.label==='unknown')unk++;else{const p=people.find(q=>q.id===m.label);names.push(p.name);markPresent(p)}});
+    setTimeout(()=>agent.state('idle','Idle – waiting for input'),2400);$('msg').textContent=(names.length?'✅ Present: '+names.join(', '):'')+(unk?(names.length?' | ':'')+'❓ '+unk+' unknown face':'');
+  }catch(err){$('msg').textContent='Photo read nahi hui, dobara try karo.'}
+};
+$('photoR').onclick=()=>{
+  if(!$('rName').value.trim()||!$('rRoll').value.trim()){toast('Pehle naam aur ID bharo');return}
+  $('fileR').click()};
+$('fileR').onchange=async e=>{
+  const files=[...e.target.files];e.target.value='';if(!files.length)return;
+  const name=$('rName').value.trim(),roll=$('rRoll').value.trim();
+  if(people.some(p=>p.roll.toLowerCase()===roll.toLowerCase())){toast('Ye ID pehle se registered hai');return}
+  $('rMsg').textContent='Photos process ho rahi hain…';const descs=[];
+  for(const f of files){try{
+    const img=await faceapi.bufferToImage(f);
+    const r=await faceapi.detectSingleFace(img,new faceapi.TinyFaceDetectorOptions({inputSize:512,scoreThreshold:0.5})).withFaceLandmarks().withFaceDescriptor();
+    if(r)descs.push(Array.from(r.descriptor));}catch(err){}}
+  if(!descs.length){$('rMsg').textContent='❌ Kisi photo me clear face nahi mila.';return}
+  if(matcher){const m=matcher.findBestMatch(new Float32Array(descs[0]));
+    if(m.label!=='unknown'){$('rMsg').textContent='⚠ Ye face pehle se "'+people.find(q=>q.id===m.label).name+'" ke naam se registered hai.';return}}
+  people.push({id:'p'+Date.now(),name,roll,descs});agent.state('idle','Idle – waiting for input');agent.step(4);agent.log('Face profile saved: '+name,'ok');save();buildMatcher();renderAll();
+  $('rName').value='';$('rRoll').value='';
+  $('rMsg').textContent='✅ '+name+' register ho gaya ('+descs.length+' photo). Zyada photos (alag angle) se accuracy badhti hai.';toast(name+' registered');
+};
+
+/* ---------- Render ---------- */
+function renderAll(){
+  const d=today(),pres=new Set(logs.filter(l=>l.date===d).map(l=>l.pid));
+  $('sReg').textContent=people.length;$('sPre').textContent=pres.size;$('sAbs').textContent=Math.max(people.length-pres.size,0);
+  const abs=people.filter(p=>!pres.has(p.id));
+  $('absList').innerHTML=!people.length?'Koi registered nahi.':abs.length?abs.map(p=>`<span class="pill x" style="margin:2px">${esc(p.name)}</span>`).join(''):'🎉 Sab present hain!';
+  const tl=logs.filter(l=>l.date===d);
+  $('liveLog').innerHTML=tl.length?tl.map(l=>`<tr><td>${esc(l.name)}</td><td style="color:var(--mut)">${l.time}</td></tr>`).join(''):'<tr><td class="empty">Abhi koi nahi.</td></tr>';
+  $('pList').innerHTML=people.length?people.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.roll)}</td><td><button class="x-btn" onclick="delPerson('${p.id}')">🗑</button></td></tr>`).join(''):'<tr><td colspan="3" class="empty">Abhi koi nahi.</td></tr>';
+  renderRec();
+  if($('t4').classList.contains('on'))renderReport();
+}
+function renderRec(){
+  const fd=$('fDate').value,q=$('fSearch').value.toLowerCase();
+  let rows=[];
+  if(fd){
+    // include absentees for chosen date
+    const pres=new Set(logs.filter(l=>l.date===fd).map(l=>l.pid));
+    logs.filter(l=>l.date===fd).forEach(l=>rows.push({...l,st:'P',i:logs.indexOf(l)}));
+    people.filter(p=>!pres.has(p.id)).forEach(p=>rows.push({name:p.name,roll:p.roll,date:fd,time:'—',st:'A',i:-1}));
+  }else logs.forEach((l,i)=>rows.push({...l,st:'P',i}));
+  rows=rows.filter(r=>!q||r.name.toLowerCase().includes(q)||r.roll.toLowerCase().includes(q));
+  $('recList').innerHTML=rows.length?rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.roll)}</td><td>${r.date}</td><td>${r.time}</td><td><span class="pill ${r.st==='P'?'p':'x'}">${r.st==='P'?'Present':'Absent'}</span> ${r.i>=0?`<button class="x-btn" onclick="delLog(${r.i})">×</button>`:''}</td></tr>`).join(''):'<tr><td colspan="5" class="empty">Koi record nahi.</td></tr>';
+}
+$('fDate').onchange=renderRec;$('fSearch').oninput=renderRec;
+$('csvBtn').onclick=()=>{
+  const rows=[['Name','ID','Date','Time'],...logs.map(l=>[l.name,l.roll,l.date,l.time])];
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(x=>'"'+x+'"').join(',')).join('\n')],{type:'text/csv'}));a.download='attendance_'+today()+'.csv';a.click();
+};
+$('clrBtn').onclick=()=>{if(confirm('Saari attendance aur registered faces delete ho jayenge. Pakka?')){people=[];logs=[];save();buildMatcher();renderAll()}};
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  if(stream){ // stop camera when switching tabs
+    closeCam($('v1'),$('c1'),$('ph1'));closeCam($('v2'),$('c2'),$('ph2'));agent.state('idle','Idle – waiting for input');agent.step(-1);
+    $('startA').disabled=!ready;$('stopA').disabled=true;$('camR').textContent='📷 Camera Start';$('capR').disabled=true;
+  }
+  document.querySelectorAll('nav button,.tab').forEach(e=>e.classList.remove('on'));
+  b.classList.add('on');$(b.dataset.t).classList.add('on');if(b.dataset.t==='t4')renderReport();
+});
+window.delPerson=delPerson;window.delLog=delLog;
+
+/* ---------- AI Agent ---------- */
+const agent=(()=>{
+  const root=$('agent'),term=$('term'),pipe=[...document.querySelectorAll('#pipe span')],last={};
+  const ts=()=>new Date().toLocaleTimeString([],{hour12:false});
+  const api={
+    state(s,t){root.className='card agent '+s;$('agTxt').textContent=t},
+    step(n){pipe.forEach((e,i)=>e.className=i<n?'done':i===n?'on':'')},
+    log(m,c){const d=document.createElement('div');if(c)d.className=c;term.appendChild(d);
+      const full='['+ts()+'] '+m;let i=0;const iv=setInterval(()=>{d.textContent=full.slice(0,++i);if(i>=full.length)clearInterval(iv)},12);
+      while(term.children.length>7)term.removeChild(term.firstChild)},
+    once(k,m,ms,c){const n=Date.now();if(!last[k]||n-last[k]>ms){last[k]=n;api.log(m,c)}}
+  };return api;
+})();
+
+/* ---------- 4D background: rotating tesseract + 3D particles ---------- */
+(function(){
+  const c=$('bg'),x=c.getContext('2d');let W,H,mx=0,my=0;
+  const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const rs=()=>{W=c.width=innerWidth;H=c.height=innerHeight};addEventListener('resize',rs);rs();
+  addEventListener('pointermove',e=>{mx=e.clientX/W-.5;my=e.clientY/H-.5});
+  const V=[];for(let i=0;i<16;i++)V.push([i&1?1:-1,i&2?1:-1,i&4?1:-1,i&8?1:-1]);
+  const E=[];for(let i=0;i<16;i++)for(let j=i+1;j<16;j++){const d=i^j;if(d&&!(d&(d-1)))E.push([i,j])}
+  const P=[];for(let i=0;i<80;i++)P.push([Math.random()*2-1,Math.random()*2-1,Math.random()*2-1]);
+  function rot(a,b,t,v){const co=Math.cos(t),si=Math.sin(t),p=v[a],q=v[b];v[a]=p*co-q*si;v[b]=p*si+q*co}
+  function tess(cx,cy,sc,t,sp){
+    const pts=V.map(v=>{v=v.slice();
+      rot(0,3,t*.7*sp,v);rot(1,3,t*.5*sp,v);rot(2,3,t*.3*sp,v);rot(0,2,t*.4*sp+mx*2,v);rot(1,2,t*.3*sp+my*2,v);
+      const k=1/(2.6-v[3]),X=v[0]*k,Y=v[1]*k,Z=v[2]*k,f=1/(3-Z);
+      return{x:cx+X*f*sc,y:cy+Y*f*sc,d:(Z+1)/2}});
+    x.lineWidth=1.8;
+    E.forEach(([i,j])=>{const a=pts[i],b=pts[j],al=.3+.6*(a.d+b.d)/2;
+      x.strokeStyle='rgba(47,140,255,'+al.toFixed(2)+')';x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke()});
+    pts.forEach(p=>{x.fillStyle='rgba(110,175,255,'+(.35+.6*p.d).toFixed(2)+')';x.beginPath();x.arc(p.x,p.y,2+2.5*p.d,0,6.283);x.fill()});
+  }
+  function grid(t){const hy=H*.7;x.lineWidth=1;
+    for(let i=0;i<14;i++){const z=(i+(t*.6)%1)/14,y=hy+(H-hy)*z*z;x.strokeStyle='rgba(47,140,255,'+(.05+.22*z).toFixed(2)+')';x.beginPath();x.moveTo(0,y);x.lineTo(W,y);x.stroke()}
+    for(let i=-10;i<=10;i++){x.strokeStyle='rgba(47,140,255,.12)';x.beginPath();x.moveTo(W/2+i*W*.02,hy);x.lineTo(W/2+i*W*.14,H);x.stroke()}}
+  let lt=0;
+  function loop(ms){if(!RM)requestAnimationFrame(loop);if(document.hidden||(lt&&ms-lt<(FX.heavy?100:33)))return;lt=ms;
+    const t=ms/1000,m=Math.min(W,H);x.clearRect(0,0,W,H);
+    P.forEach(p=>{rot(0,2,.0025,p);rot(1,2,.0012,p);const f=1/(2.5-p[2]);
+      x.fillStyle='rgba(47,140,255,'+(.12+.3*(p[2]+1)/2).toFixed(2)+')';
+      x.fillRect(W/2+p[0]*f*W*.55,H/2+p[1]*f*H*.55,1.8,1.8)});
+    grid(t);tess(W*.78,H*.3,m*1.25,t,1);
+    tess(W*.14,H*.82,m*.7,t+10,-.8);
+    
+  }
+  requestAnimationFrame(loop);
+})();
+
+/* ---------- HERO: big interactive 4D hypercube ---------- */
+(function(){
+  const c=$('hc'),x=c.getContext('2d'),dpr=Math.min(devicePixelRatio||1,2);let W,H;
+  const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function rs(){const r=c.getBoundingClientRect();W=r.width;H=r.height;c.width=W*dpr;c.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle='#02060f';x.fillRect(0,0,W,H)}
+  addEventListener('resize',rs);rs();
+  let dx=0,dy=0,drag=false,lx=0,ly=0;
+  c.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;try{c.setPointerCapture(e.pointerId)}catch(_){}c.style.cursor='grabbing'});
+  c.addEventListener('pointermove',e=>{if(!drag)return;dx+=(e.clientX-lx)*.012;dy+=(e.clientY-ly)*.012;lx=e.clientX;ly=e.clientY});
+  const up=()=>{drag=false;c.style.cursor='grab'};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+  const V=[];for(let i=0;i<16;i++)V.push([i&1?1:-1,i&2?1:-1,i&4?1:-1,i&8?1:-1]);
+  const E=[];for(let i=0;i<16;i++)for(let j=i+1;j<16;j++){const d=i^j;if(d&&!(d&(d-1)))E.push([i,j])}
+  const F=[];for(let a=0;a<4;a++)for(let b=a+1;b<4;b++){const o=[0,1,2,3].filter(k=>k!==a&&k!==b);
+    for(let m=0;m<4;m++){let base=0;if(m&1)base|=1<<o[0];if(m&2)base|=1<<o[1];F.push([base,base|(1<<a),base|(1<<a)|(1<<b),base|(1<<b)])}}
+  const rot=(a,b,t,v)=>{const co=Math.cos(t),si=Math.sin(t),p=v[a],q=v[b];v[a]=p*co-q*si;v[b]=p*si+q*co};
+  function build(size,t,k){
+    return V.map(v0=>{const v=v0.map(n=>n*size);
+      rot(0,3,k*(t*.55+dx),v);rot(1,3,k*(t*.38+dy),v);rot(2,3,k*t*.27,v);rot(0,2,k*(t*.21+dx*.6),v);rot(1,2,k*(t*.17+dy*.6),v);rot(0,1,k*t*.13,v);
+      return v})}
+  function proj(v,cx,cy,sc){const k=1/(2.6-v[3]),X=v[0]*k,Y=v[1]*k,Z=v[2]*k,f=1/(3-Z);
+    return{x:cx+X*f*sc,y:cy+Y*f*sc,d:(Z+1)/2,w:v[3]}}
+  const hue=w=>212+w*14;
+  let vis=true;try{new IntersectionObserver(e=>{vis=e[0].isIntersecting}).observe(c)}catch(_){}
+  let lt=0;
+  let fr=0;
+  function frame(ms){
+    if(!RM)requestAnimationFrame(frame);
+    if(document.hidden||!vis||(lt&&ms-lt<(FX.heavy?100:33)))return;lt=ms;
+    const t=ms/1000,cx=W>600?W*.64:W*.62,cy=H*.54,sc=H*1.15;
+    x.globalCompositeOperation='source-over';x.shadowBlur=0;x.fillStyle='rgba(2,6,15,.2)';x.fillRect(0,0,W,H);
+    // orbit rings
+    x.lineWidth=1;
+    for(let r=0;r<3;r++){const rad=sc*(.30+r*.07),tilt=t*.25+r*1.1;
+      x.strokeStyle='rgba(47,140,255,'+(.16-r*.03)+')';x.beginPath();x.ellipse(cx,cy,rad,rad*.32,tilt,0,6.283);x.stroke();
+      const a=t*(1.1-r*.25)+r*2,ex=Math.cos(a)*rad,ey=Math.sin(a)*rad*.32;
+      x.fillStyle='#6fb3ff';x.beginPath();x.arc(cx+ex*Math.cos(tilt)-ey*Math.sin(tilt),cy+ex*Math.sin(tilt)+ey*Math.cos(tilt),3,0,6.283);x.fill()}
+    const O=build(1,t,1).map(v=>proj(v,cx,cy,sc)),I=build(.5,t,-1.3).map(v=>proj(v,cx,cy,sc));
+    x.globalCompositeOperation='lighter';
+    // translucent faces
+    F.forEach(f=>{x.fillStyle='rgba(47,140,255,.04)';x.beginPath();f.forEach((i,n)=>n?x.lineTo(O[i].x,O[i].y):x.moveTo(O[i].x,O[i].y));x.closePath();x.fill()});
+    // bridges inner <-> outer
+    x.shadowBlur=0;x.lineWidth=1;
+    for(let i=0;i<16;i++){x.strokeStyle='rgba(90,160,255,.16)';x.beginPath();x.moveTo(O[i].x,O[i].y);x.lineTo(I[i].x,I[i].y);x.stroke()}
+    // glowing edges
+    
+    const draw=(P,w0,a0)=>E.forEach(([i,j])=>{const a=P[i],b=P[j],d=(a.d+b.d)/2,hh=hue((a.w+b.w)/2),lw=w0+1.6*d;
+      x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);
+      x.strokeStyle='hsla('+hh+',100%,60%,'+(.1+.12*d).toFixed(2)+')';x.lineWidth=lw*4;x.stroke();
+      x.strokeStyle='hsla('+hh+',100%,'+(52+d*14)+'%,'+(a0+.55*d).toFixed(2)+')';x.lineWidth=lw;x.stroke()});
+    draw(O,1.2,.35);draw(I,.9,.3);
+    // vertices
+    [O,I].forEach((P,n)=>P.forEach(p=>{x.fillStyle='hsla('+hue(p.w)+',100%,70%,'+(.5+.5*p.d).toFixed(2)+')';x.beginPath();x.arc(p.x,p.y,(n?1.8:2.5)+3*p.d,0,6.283);x.fill()}));
+    x.shadowBlur=0;x.globalCompositeOperation='source-over';
+    if(++fr%6===0){const dg=a=>String(Math.round((((a*57.2958)%360)+360)%360)).padStart(3,'0');
+      $('hRead').textContent='XW '+dg(t*.55+dx)+'°  YW '+dg(t*.38+dy)+'°  ZW '+dg(t*.27)+'°'}
+    
+  }
+  requestAnimationFrame(frame);
+})();
+
+
+/* ---------- REPORT: bar graphs ---------- */
+const dstr=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const regDay=p=>{const t=+String(p.id).slice(1);return t>1e12?dstr(new Date(t)):'0000-00-00'};
+function rangeDays(n){const a=[],b=new Date();b.setHours(12,0,0,0);for(let i=n-1;i>=0;i--)a.push(dstr(new Date(b.getTime()-i*864e5)));return a}
+function renderReport(){
+  const n=+$('rRange').value||7,days=rangeDays(n),td=today();
+  const byDay={};logs.forEach(l=>{(byDay[l.date]||(byDay[l.date]=new Set())).add(l.pid)});
+  const rd=people.map(regDay);
+  const rows=days.map(d=>{const ids=byDay[d]||new Set();let exp=0,pr=0;
+    people.forEach((p,i)=>{const h=ids.has(p.id);if(rd[i]<=d||h){exp++;if(h)pr++}});
+    return{d,exp,pr,ab:exp-pr}});
+  const sumE=rows.reduce((a,r)=>a+r.exp,0),sumP=rows.reduce((a,r)=>a+r.pr,0);
+  const avg=sumE?Math.round(sumP/sumE*100):0;
+  let best=null;rows.forEach(r=>{if(r.exp&&(!best||r.pr/r.exp>best.pr/best.exp))best=r});
+  $('rStats').innerHTML='<div class="stat"><b style="color:#7ab8ff">'+avg+'%</b><span>Avg attendance</span></div>'
+    +'<div class="stat"><b style="color:#34d399">'+sumP+'</b><span>Total present marks</span></div>'
+    +'<div class="stat"><b>'+(best&&best.pr?best.d.slice(8)+'/'+best.d.slice(5,7):'—')+'</b><span>Best day</span></div>';
+  const maxY=Math.max(1,...rows.map(r=>r.exp)),showV=n<=14;
+  $('dChart').innerHTML='<span class="ymax">max '+maxY+'</span>'+rows.map(r=>{
+    const hp=(r.pr/maxY*100).toFixed(1),ha=(r.ab/maxY*100).toFixed(1);
+    return '<div class="col" style="margin:0 '+(n>14?1:3)+'px" title="'+r.d+' — Present: '+r.pr+', Absent: '+r.ab+'">'
+      +'<div class="bar p" style="height:'+hp+'%">'+(showV&&r.pr?'<i>'+r.pr+'</i>':'')+'</div>'
+      +'<div class="bar a" style="height:'+ha+'%">'+(showV&&r.ab?'<i>'+r.ab+'</i>':'')+'</div></div>'}).join('');
+  $('dLbl').innerHTML=rows.map((r,i)=>'<span style="margin:0 '+(n>14?1:3)+'px" class="'+(r.d===td?'td':'')+'">'+((n<=14||i%5===0||r.d===td)?r.d.slice(8)+'/'+r.d.slice(5,7):'')+'</span>').join('');
+  // person-wise
+  const pp=people.map((p,i)=>{let exp=0,pr=0;days.forEach(d=>{const h=(byDay[d]||new Set()).has(p.id);if(rd[i]<=d||h){exp++;if(h)pr++}});
+    return{p,exp,pr,pct:exp?Math.round(pr/exp*100):0}}).sort((a,b)=>b.pct-a.pct||a.p.name.localeCompare(b.p.name));
+  $('pChart').innerHTML=pp.length?pp.map(r=>{
+    const c=r.pct>=75?'linear-gradient(90deg,#1d4ed8,#6fb3ff)':r.pct>=50?'linear-gradient(90deg,#b45309,#fbbf24)':'linear-gradient(90deg,#7f1d1d,#f87171)';
+    return '<div class="pr"><div>'+esc(r.p.name)+'<small>'+esc(r.p.roll)+'</small></div>'
+      +'<div class="pbw"><div class="pb" style="width:'+r.pct+'%;background:'+c+'"></div></div>'
+      +'<div class="pv">'+r.pct+'%<small>'+r.pr+'/'+r.exp+' din</small></div></div>'}).join('')
+    :'<div class="empty">Koi registered nahi hai.</div>';
+}
+$('rRange').onchange=renderReport;
+
+renderAll();init();
+</script>
+</body>
+</html>
